@@ -1,0 +1,7 @@
+# músicas e letras de cada pessoa ficam fora do repositório
+biblioteca/*
+!biblioteca/demo0001/
+# catálogos de terceiros, só para uso particular
+catalogo.json
+__pycache__/
+*.tmp
