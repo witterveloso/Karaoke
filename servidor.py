@@ -299,7 +299,7 @@ class Handler(SimpleHTTPRequestHandler):
 
     def arquivo(self, caminho):
         """Entrega a página e as mídias, com Range (necessário para avançar a música)."""
-        publico = re.fullmatch(r"/(index\.html|app\.js|navegador\.js|estilo\.css)?|/biblioteca/[0-9a-z]+/midia\.[a-z0-9]+", caminho)
+        publico = re.fullmatch(r"/(index\.html|app\.js|navegador\.js|inicio\.js|acervo\.json|estilo\.css)?|/biblioteca/[0-9a-z]+/midia\.[a-z0-9]+", caminho)
         alvo = RAIZ / (caminho.lstrip("/") or "index.html")
         if not publico or not alvo.is_file():
             return self.responder({"erro": "Não encontrado"}, 404)

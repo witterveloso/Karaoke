@@ -1,6 +1,16 @@
 # Videokê
 
-Videokê com a letra no ritmo da música, palavra por palavra, em tela cheia.
+Abra, clique na música e cante: https://witterveloso.github.io/Karaoke/
+
+- 2.712 músicas prontas, cada uma já ligada ao seu vídeo de karaokê no YouTube
+- Fila de cantores: cada um escolhe a música, e a tela chama pelo nome
+- Busca por música, artista ou número; também aceita link do YouTube
+
+Os vídeos tocam no player oficial do YouTube e pertencem aos canais que os publicaram.
+A lista fica em `acervo.json` e é montada por `ferramentas/montar_acervo.py`.
+
+## Minhas músicas
+Para usar uma gravação sua, com a letra no ritmo, palavra por palavra:
 
 - Música de um arquivo (MP3, WAV, MP4...) ou de um link do YouTube
 - Busca de letras no [LRCLIB](https://lrclib.net). O tempo pronto só é usado se a gravação for a mesma; senão, vem só a letra

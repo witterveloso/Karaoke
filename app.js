@@ -1,4 +1,6 @@
 import * as navegador from './navegador.js';
+import * as inicio from './inicio.js';
+const { carregarYT } = inicio;
 const $ = s => document.getElementById(s);
 const el = (tag, props = {}, ...filhos) => { const e = Object.assign(document.createElement(tag), props); e.append(...filhos); return e; };
 const rel = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -82,13 +84,6 @@ function gerarLRC(m) {
 const pronta = m => !!m.sinc && m.linhas.length > 0;
 
 /* ---------- Tocador: arquivo ou YouTube com a mesma interface ---------- */
-let ytPronto;
-function carregarYT() {
-  return ytPronto ??= new Promise((ok, falha) => {
-    window.onYouTubeIframeAPIReady = ok;
-    document.head.append(el('script', { src: 'https://www.youtube.com/iframe_api', onerror: () => { ytPronto = null; falha(new Error('Sem conexão com o YouTube.')); } }));
-  });
-}
 async function criarTocador(m, onde, { fim = () => {}, erro = () => {}, controles = false } = {}) {
   onde.replaceChildren();
   let bruto, t;
@@ -146,7 +141,7 @@ async function criarTocador(m, onde, { fim = () => {}, erro = () => {}, controle
 }
 
 /* ---------- Catálogo ---------- */
-let musicas = [], fila = [];
+let musicas = [];
 async function verCatalogo() { musicas = await api('musicas'); desenhar(); buscarGeral(); $('campo-busca').focus(); }
 function filtradas() {
   const q = norm($('campo-busca').value.trim());
@@ -159,16 +154,15 @@ function desenhar() {
   $('dica-busca').textContent = !q ? '' : l.length === 1 ? `Enter para cantar "${l[0].titulo}"` : l.length ? `${l.length} prontas para cantar` : 'Ainda não está entre as suas músicas. Veja abaixo.';
   $('lista').replaceChildren(...l.map(m => {
     const nome = el('div', { className: 'nome' }, el('b', { textContent: m.titulo }), el('span', { textContent: m.artista }));
-    if (!pronta(m)) nome.append(el('span', { className: 'falta', textContent: (m.artista ? ' · ' : '') + 'falta sincronizar' }));
+    if (!pronta(m)) nome.append(el('span', { className: 'falta', textContent: (m.artista ? ', ' : '') + 'falta sincronizar' }));
     const b = (txt, cls, f) => el('button', { textContent: txt, className: cls, onclick: f });
     return el('li', {}, el('span', { className: 'cod', textContent: m.codigo }), nome, el('div', { className: 'acoes' },
-      pronta(m) ? b('Cantar', 'botao azul', () => abrirPalco(m)) : b('Sincronizar', 'botao azul', () => location.hash = 'sinc/' + m.id),
-      ...(pronta(m) ? [b('Pôr na fila', 'link', () => { fila.push(m); desenharFila(); }), b('Ajustar ritmo', 'link', () => location.hash = 'sinc/' + m.id)] : []),
+      pronta(m) ? b('Cantar', 'botao forte', () => abrirPalco(m)) : b('Sincronizar', 'botao forte', () => location.hash = 'sinc/' + m.id),
+      ...(pronta(m) ? [b('Ajustar ritmo', 'link', () => location.hash = 'sinc/' + m.id)] : []),
       b('Editar', 'link', () => location.hash = 'editar/' + m.id),
-      b('Excluir', 'link', async () => { if (confirm(estado.online ? `Apagar "${m.titulo}" deste navegador? Não dá para desfazer.` : `Tirar "${m.titulo}" do catálogo? Ela vai para a pasta biblioteca/_lixeira.`)) { try { await api('musicas/' + m.id, 'DELETE'); fila = fila.filter(x => x.id !== m.id); desenharFila(); verCatalogo(); } catch (e) { alert(e.message); } } })));
+      b('Excluir', 'link', async () => { if (confirm(estado.online ? `Apagar "${m.titulo}" deste navegador? Não dá para desfazer.` : `Tirar "${m.titulo}" do catálogo? Ela vai para a pasta biblioteca/_lixeira.`)) { try { await api('musicas/' + m.id, 'DELETE'); inicio.tirarDaFila(m.id); verCatalogo(); } catch (e) { alert(e.message); } } })));
   }));
 }
-function desenharFila() { $('fila').hidden = !fila.length; $('fila-nomes').textContent = fila.map(m => m.titulo).join(', '); }
 let vezBusca = 0, esperaBusca;
 async function buscarGeral() {
   const q = $('campo-busca').value.trim(), vez = ++vezBusca;
@@ -186,7 +180,6 @@ async function buscarGeral() {
 }
 let doCatalogo = null;
 $('campo-busca').oninput = () => { desenhar(); clearTimeout(esperaBusca); esperaBusca = setTimeout(buscarGeral, estado.online ? 500 : 180); };
-$('fila-limpar').onclick = () => { fila = []; desenharFila(); };
 $('busca').onsubmit = e => { e.preventDefault(); const l = filtradas(); if ($('campo-busca').value.trim() && l.length === 1) pronta(l[0]) ? abrirPalco(l[0]) : location.hash = 'sinc/' + l[0].id; };
 
 /* ---------- Adicionar e editar ---------- */
@@ -279,8 +272,8 @@ async function buscarLetra(usar) {
     cx.replaceChildren(el('p', { className: 'nota', textContent: achou[0].certa ? 'Achei a mesma gravação da sua música, com o tempo pronto.'
       : dur ? 'Nenhuma versão tem a duração da sua música, então vem só a letra. O ritmo é feito com a sua gravação.' : 'Vem só a letra. Para receber também o tempo, escolha a música antes de buscar.' }),
     ...achou.map(({ x, certa }) => el('button', { type: 'button', onclick: () => { por({ x, certa }); cx.replaceChildren(); } },
-      el('span', { textContent: `${x.trackName} · ${x.artistName}` }),
-      el('span', { className: certa ? 'igual' : '', textContent: certa ? `${rel(x.duration)} · letra com tempo` : 'só a letra' }))));
+      el('span', { textContent: `${x.trackName}, ${x.artistName}` }),
+      el('span', { className: certa ? 'igual' : '', textContent: certa ? `${rel(x.duration)}, letra com tempo` : 'só a letra' }))));
   } catch { if (vez === vezLetra) cx.replaceChildren(el('p', { className: 'nota', textContent: 'A busca não respondeu. Tente de novo ou cole a letra abaixo.' })); }
   finally { if (vez === vezLetra) $('buscar-letra').disabled = false; }
 }
@@ -447,13 +440,12 @@ let P = null, quieto, trava;
 async function abrirPalco(m) {
   const palco = $('palco');
   fecharPalco(false); fecharSinc();
-  fila = fila.filter((x, i) => !(x.id === m.id && i === 0)); desenharFila();
   const minha = P = { m, toc: null, foco: -1, ajuste: m.ajuste || 0, voz: false };
   palco.hidden = false; document.body.style.overflow = 'hidden';
   palco.classList.toggle('yt', m.fonte.tipo === 'youtube');
   $('ab-titulo').textContent = m.titulo; $('ab-artista').textContent = m.artista; $('abertura').classList.remove('fora');
   $('palco-erro').textContent = ''; $('iniciar').hidden = true; $('p-voz').hidden = m.fonte.tipo === 'youtube'; $('p-voz').ariaPressed = 'false';
-  $('p-prox').hidden = !fila.length; $('contagem').className = '';
+  $('p-prox').hidden = !inicio.temProximo(); $('contagem').className = '';
   $('rolo').replaceChildren(...m.linhas.map(l => el('div', { className: 'verso' }, ...l.p.flatMap(p => [el('span', { textContent: p.w }), ' ']))));
   minha.versos = [...$('rolo').children].map(v => ({ v, s: [...v.querySelectorAll('span')] }));
   focar(0); mostrarAjuste(); mexeu();
@@ -472,14 +464,14 @@ async function abrirPalco(m) {
     }
   } catch (x) { erro(x); }
 }
-function acabou() { fila.length ? abrirPalco(fila[0]) : fecharPalco(); }
+function acabou() { if (!inicio.temProximo()) return fecharPalco(); fecharPalco(false); $('palco').hidden = true; inicio.acabou(); }
 function fecharPalco(sair = true) {
   if (!P) return;
   const m = P.m; P.toc?.destruir(); P = null; clearTimeout(quieto); trava?.release().catch(() => {}); trava = null; $('palco-midia').replaceChildren();
   if (!sair) return;
   $('palco').hidden = true; document.body.style.overflow = '';
   if (document.fullscreenElement) document.exitFullscreen();
-  if (location.hash === '#catalogo') rota(); else location.hash = 'catalogo';
+  if (/^#(sinc|nova|editar)/.test(location.hash)) location.hash = 'catalogo'; else rota();
 }
 function focar(i) {
   if (P.foco === i) return; P.foco = i;
@@ -526,8 +518,8 @@ function ajustar(d) {
   gravaAjuste = setTimeout(() => api('musicas/' + id, 'PUT', { ajuste }).catch(x => $('palco-erro').textContent = x.message), 500);
 }
 async function entrarCheia() {
-  try { await $('palco').requestFullscreen(); }
-  catch { $('ab-artista').textContent = [P?.m.artista, 'Aperte F11 para tela cheia'].filter(Boolean).join(' · '); }
+  try { await inicio.telaCheia(); }
+  catch { $('ab-artista').textContent = [P?.m.artista, 'Aperte F11 para tela cheia'].filter(Boolean).join('. '); }
 }
 const cheia = () => document.fullscreenElement ? document.exitFullscreen() : entrarCheia();
 document.onfullscreenchange = () => { $('p-cheia').textContent = document.fullscreenElement ? 'Sair da tela cheia' : 'Tela cheia'; rolar(); };
@@ -548,17 +540,18 @@ addEventListener('keydown', e => {
 }, true);
 addEventListener('keyup', e => { if (S && e.key === ' ') { e.preventDefault(); soltar(); } }, true);
 async function rota() {
-  const [tela, id] = (location.hash.slice(1) || 'catalogo').split('/');
+  const [tela, id] = (location.hash.slice(1) || 'inicio').split('/');
   if (P) fecharPalco(false), $('palco').hidden = true, document.body.style.overflow = '';
-  fecharSinc();
-  const nome = { nova: 'form', editar: 'form', sinc: 'sinc' }[tela] || 'catalogo';
-  for (const s of ['catalogo', 'form', 'sinc']) $('tela-' + s).hidden = s !== nome;
+  fecharSinc(); inicio.fecharTV();
+  const nome = { nova: 'form', editar: 'form', sinc: 'sinc', catalogo: 'catalogo' }[tela] || 'inicio';
+  for (const s of ['inicio', 'catalogo', 'form', 'sinc']) $('tela-' + s).hidden = s !== nome;
   scrollTo(0, 0);
-  try { nome === 'form' ? await verForm(id) : nome === 'sinc' ? await verSinc(id) : await verCatalogo(); }
+  try { nome === 'form' ? await verForm(id) : nome === 'sinc' ? await verSinc(id) : nome === 'catalogo' ? await verCatalogo() : inicio.verInicio(await api('musicas').catch(() => [])); }
   catch (x) { alert(x.message); }
 }
 addEventListener('hashchange', rota);
 // Aberto pelo programa do computador, usa o servidor; em um site, guarda tudo no navegador.
 fetch('api/estado').then(r => r.json()).then(d => { if (d.app !== 'videoke') throw 0; estado = d; })
-  .catch(() => { estado = { online: true }; $('onde').hidden = false; }).finally(rota);
+  .catch(() => { estado = { online: true }; $('onde').hidden = false; })
+  .then(() => inicio.iniciar({ pronta, cantarMinha: abrirPalco })).finally(rota);
 export { lerLRC, gerarLRC };

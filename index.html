@@ -4,25 +4,41 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Videokê</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%231a2fc4'/><path d='M7 12h18M7 20h11' stroke='%23ffd91a' stroke-width='4'/></svg>">
+<meta name="description" content="Escolha a música, clique e cante. Milhares de karaokês prontos, com fila de cantores.">
+<meta name="theme-color" content="#1b0f52">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%23ffc414'/><path d='M7 12h18M7 20h11' stroke='%231b0f52' stroke-width='4'/></svg>">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="estilo.css">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="estilo.css?v=2">
 </head>
 <body>
 <header class="topo">
-  <a class="marca" href="#catalogo">Videokê</a>
-  <a class="botao amarelo" href="#nova">Adicionar música</a>
+  <a class="marca" href="#inicio">Videokê</a>
+  <nav><a href="#catalogo">Minhas músicas</a><button id="abrir-fila" type="button">Fila</button></nav>
 </header>
+
+<section id="tela-inicio" hidden>
+  <form id="form-procurar" role="search">
+    <label for="procurar">O que você vai cantar?</label>
+    <div class="procura"><input id="procurar" type="search" autocomplete="off" enterkeyhint="search" placeholder="Música, artista ou número"><button id="sortear" type="button" class="botao forte">Sortear uma</button></div>
+  </form>
+  <div id="estilos" role="group" aria-label="Estilos"></div>
+  <p id="resumo" aria-live="polite"></p>
+  <ul id="resultado" class="lista" hidden></ul>
+  <ul id="parede" aria-label="Músicas prontas para cantar"></ul>
+  <button id="mais" type="button" class="botao forte" hidden>Mostrar mais músicas</button>
+</section>
 
 <main>
   <section id="tela-catalogo" hidden>
+    <div class="cabeca"><h1>Minhas músicas</h1><a class="botao forte" href="#nova">Adicionar música</a></div>
+    <p class="nota">Aqui ficam as músicas que você traz do seu computador, com a letra no ritmo da gravação.</p>
     <form id="busca" role="search">
-      <label for="campo-busca">Digite o código, o nome, o artista ou o começo da letra</label>
-      <input id="campo-busca" type="search" autocomplete="off" placeholder="1001">
+      <label for="campo-busca">Procurar nas minhas músicas</label>
+      <input id="campo-busca" type="search" autocomplete="off" placeholder="Nome, artista ou número">
       <p id="dica-busca" aria-live="polite"></p>
     </form>
-    <div id="fila" hidden><strong>Na fila:</strong> <span id="fila-nomes"></span> <button class="link" id="fila-limpar">Limpar fila</button></div>
     <ul id="lista" class="lista"></ul>
     <div id="geral" hidden><h2>Músicas para adicionar</h2><p class="nota" id="geral-nota" aria-live="polite"></p><ul id="geral-lista" class="lista"></ul></div>
     <p id="onde" class="nota" hidden>Suas músicas ficam guardadas só neste navegador, neste aparelho.</p>
@@ -56,7 +72,7 @@
       <div id="campo-idioma"><label for="idioma">Idioma cantado</label>
         <select id="idioma"><option value="pt">Português</option><option value="en">Inglês</option><option value="es">Espanhol</option><option value="it">Italiano</option><option value="fr">Francês</option><option value="auto">Descobrir sozinho</option></select></div>
       <p id="form-erro" class="erro" role="alert"></p>
-      <div class="acoes"><button class="botao azul" id="salvar">Salvar e sincronizar</button><a class="botao" href="#catalogo">Cancelar</a></div>
+      <div class="acoes"><button class="botao forte" id="salvar">Salvar e sincronizar</button><a class="botao" href="#catalogo">Cancelar</a></div>
     </form>
   </section>
 
@@ -71,7 +87,7 @@
       <div class="mesa-player">
         <div id="sinc-midia"></div>
         <div class="acoes">
-          <button class="botao azul" id="sinc-tocar">Tocar</button>
+          <button class="botao forte" id="sinc-tocar">Tocar</button>
           <button class="botao" id="sinc-voltar">Voltar 3 s</button>
           <output id="sinc-tempo">0:00.0</output>
         </div>
@@ -82,7 +98,7 @@
         <button id="bater"><span id="bater-texto"></span><small>Espaço</small></button>
         <p class="nota" id="modo-ajuda"></p>
         <div class="acoes">
-          <button class="botao amarelo" id="sinc-salvar">Salvar e cantar</button>
+          <button class="botao forte" id="sinc-salvar">Salvar e cantar</button>
           <button class="botao" id="sinc-ia">Sincronizar sozinho</button>
           <button class="botao" id="sinc-lrc">Baixar LRC</button>
         </div>
@@ -98,7 +114,7 @@
   <div id="abertura"><b id="ab-titulo"></b><span id="ab-artista"></span></div>
   <div id="janela"><div id="rolo"></div></div>
   <div id="contagem" aria-hidden="true"><i></i><i></i><i></i></div>
-  <button id="iniciar" class="botao amarelo" hidden>Tocar</button>
+  <button id="iniciar" class="botao forte" hidden>Tocar</button>
   <p id="palco-erro" class="erro" role="alert"></p>
   <div id="controles">
     <input id="posicao" type="range" min="0" max="1000" value="0" aria-label="Posição na música">
@@ -114,6 +130,33 @@
     </div>
   </div>
 </section>
-<script type="module" src="app.js"></script>
+<section id="tv" hidden aria-label="Cantando agora">
+  <div id="tv-tela">
+    <div id="tv-video"></div>
+    <div id="intervalo" hidden><p id="int-frase"></p><strong id="int-nome"></strong><p id="int-musica"></p>
+      <div class="acoes"><button id="int-sim" type="button" class="botao forte"></button><button id="int-outra" type="button" class="botao">Escolher outra música</button></div></div>
+    <div id="tv-erro" hidden><p id="tv-erro-texto" role="alert"></p><div class="acoes"><a id="tv-erro-link" class="botao forte" target="_blank" rel="noopener">Procurar outro no YouTube</a><button id="tv-erro-pular" type="button" class="botao">Seguir em frente</button></div></div>
+  </div>
+  <div id="tv-barra">
+    <div class="nome"><b id="tv-musica"></b><span id="tv-artista"></span></div>
+    <span id="tv-dica" hidden>Clique no vídeo para começar</span>
+    <span id="tv-proximo"></span>
+    <button id="tv-pular" type="button">Chamar o próximo</button><button id="tv-versao" type="button">Outra versão</button><button id="tv-cheia" type="button">Tela cheia</button><button id="tv-sair" type="button">Sair</button>
+  </div>
+</section>
+
+<dialog id="dlg-nome" aria-labelledby="nome-musica"><form id="form-nome">
+  <h2 id="nome-musica"></h2><p id="nome-artista"></p>
+  <label for="cantor">Quem vai cantar?</label><input id="cantor" maxlength="40" autocomplete="off" placeholder="Nome">
+  <div id="nomes-usados"></div>
+  <div class="acoes"><button class="botao forte">Pôr na fila</button><button type="button" class="botao" id="nome-cancelar">Cancelar</button></div>
+</form></dialog>
+<dialog id="dlg-fila" aria-labelledby="fila-titulo"><h2 id="fila-titulo">Fila para cantar</h2>
+  <p id="fila-vazia">Ninguém na fila. Escolha uma música e use "Pôr na fila" para marcar a vez de cada um.</p>
+  <ol id="fila-lista"></ol>
+  <div class="acoes"><button id="fila-comecar" type="button" class="botao forte">Chamar o primeiro</button><button id="fila-fechar" type="button" class="botao">Fechar</button></div>
+</dialog>
+<p id="aviso" role="status"></p>
+<script type="module" src="app.js?v=2"></script>
 </body>
 </html>
