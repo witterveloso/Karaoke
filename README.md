@@ -1,21 +1,13 @@
 # Videokê
 
-Abra, clique na música e cante: https://witterveloso.github.io/Karaoke/
+A música toca no videokê e o celular mostra a letra: digite o código, abra em tela cheia, cante, saia e busque outra.
 
-- 2.712 músicas prontas, cada uma já ligada ao seu vídeo de karaokê no YouTube
-- Fila de cantores: cada um escolhe a música, e a tela chama pelo nome
-- Busca por música, artista ou número; também aceita link do YouTube
+- Busca por código, música ou artista
+- Letra no ritmo ([LRCLIB](https://lrclib.net)): toque quando o canto começar; tocar em uma frase acerta o tempo
+- O ritmo corrigido fica guardado no celular para a próxima vez
+- Sem letra na internet, dá para colar
 
-Os vídeos tocam no player oficial do YouTube e pertencem aos canais que os publicaram.
-A lista fica em `acervo.json` e é montada por `ferramentas/montar_acervo.py`.
-
-## Minhas músicas
-Para usar uma gravação sua, com a letra no ritmo, palavra por palavra:
-
-- Música de um arquivo (MP3, WAV, MP4...) ou de um link do YouTube
-- Busca de letras no [LRCLIB](https://lrclib.net). O tempo pronto só é usado se a gravação for a mesma; senão, vem só a letra
-- Marcação do ritmo com a tecla Espaço, por frase ou por palavra
-- Importa e exporta LRC
+`codigos.json` (lista de códigos) não faz parte do repositório. A versão anterior, com arquivos de música, está em `computador.html`.
 
 ## Online
 Funciona direto no navegador. As músicas ficam guardadas só no aparelho de quem usa; nada é enviado para um servidor.
