@@ -7,7 +7,7 @@ A música toca no videokê e o celular mostra a letra: digite o código, abra em
 - O ritmo corrigido fica guardado no celular para a próxima vez
 - Sem letra na internet, dá para colar
 
-`codigos.json` (lista de códigos) não faz parte do repositório. A versão anterior, com arquivos de música, está em `computador.html`.
+`codigos.json` traz os códigos do repertório da Videokê Delivery. A versão anterior, com arquivos de música, está em `computador.html`.
 
 ## Online
 Funciona direto no navegador. As músicas ficam guardadas só no aparelho de quem usa; nada é enviado para um servidor.

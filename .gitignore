@@ -3,6 +3,5 @@ biblioteca/*
 !biblioteca/demo0001/
 # catálogos de terceiros, só para uso particular
 catalogo.json
-codigos.json
 __pycache__/
 *.tmp
