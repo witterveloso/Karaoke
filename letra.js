@@ -18,6 +18,7 @@ function mostrarCodigo() {
   const c = $('codigo').value, m = codigos.get(c);
   $('abrir').disabled = !m; $('achada').replaceChildren();
   if (m) $('achada').append(el('b', { textContent: m.t }), m.a);
+  else if (c.length > 2 && !carregou) $('achada').append('Carregando a lista de músicas...');
   else if (c.length > 3 && carregou && ![...codigos.keys()].some(k => k.startsWith(c)))
     $('achada').append(lista.length ? `O código ${c} não está na lista. ` : `Ainda não conheço o código ${c}. `, el('button', { className: 'texto', style: 'padding:0', textContent: 'Buscar pelo nome', onclick: () => porNome(c) }));
 }
@@ -102,8 +103,32 @@ function montarLinhas(txt) {
   }
   const comTempo = l.some(x => x.t != null);
   const v = comTempo ? l.filter(x => x.t != null).sort((a, b) => a.t - b.t) : l;
-  v.forEach((x, i) => { x.ate = v[i + 1]?.t ?? null; });
-  return { comTempo, linhas: v.filter(x => x.s).map(x => ({ ...x, dur: Math.max(1, x.s.split(/\s+/).reduce((a, w) => a + silabas(w), 0) * .42) })) };
+  v.forEach((x, i) => { x.ate = v[i + 1] && !v[i + 1].s ? v[i + 1].t : null; }); // linha vazia marca o fim da frase
+  const linhas = v.filter(x => x.s); if (comTempo) ritmo(linhas, .45, .25);
+  return { comTempo, linhas };
+}
+/** Velocidade constante: cada música tem o seu passo (segundos por sílaba), que só muda aos poucos.
+    Frase apertada pega folga das vizinhas: começa até "antes" segundos mais cedo ou até "depois" mais tarde. */
+const FOLGA = .75; // até um terço mais rápido não se nota: só mexe no começo da frase acima disso
+function ritmo(l, antes = 0, depois = 0) {
+  const n = l.length, orig = l.map(x => x.t), t = [...orig];
+  const sil = l.map(x => x.s.split(/\s+/).reduce((a, w) => a + silabas(w), 0));
+  const meio = (a, q = .5) => [...a].sort((x, y) => x - y)[Math.floor((a.length - 1) * q)];
+  const fim = i => Math.min(l[i].ate ?? Infinity, t[i + 1] ?? Infinity), cabe = i => (fim(i) - t[i]) / sil[i];
+  const livres = l.map((_, i) => cabe(i)).filter(x => x > .08 && x < 1.5);
+  const base = Math.min(.42, Math.max(.14, livres.length ? meio(livres, .25) : .3));
+  const passo = l.map((_, i) => { const p = []; for (let k = Math.max(0, i - 4); k <= Math.min(n - 1, i + 4); k++) p.push(Math.min(base * 1.25, Math.max(base * .7, cabe(k)))); return p.reduce((a, b) => a + b, 0) / p.length; });
+  // marcação impossível de cantar (frase inteira em um instante) é erro de quem marcou: a seguinte pode ir bem mais para a frente
+  const tarde = l.map((_, i) => depois && i && orig[i] - orig[i - 1] < sil[i - 1] * passo[i - 1] * .6 ? 3 : depois);
+  for (let volta = 0; volta < 40; volta++) for (let i = 1; i < n; i++) {
+    const a = t[i - 1], b = l[i].ate ?? t[i + 1] ?? t[i] + sil[i] * passo[i], qa = sil[i - 1] * passo[i - 1] * FOLGA, qb = sil[i] * passo[i] * FOLGA;
+    let alvo = orig[i];
+    if (b - a < qa + qb) alvo = a + (b - a) * qa / (qa + qb); // falta tempo para as duas: divide por igual
+    else if (alvo - a < qa) alvo = a + qa; else if (b - alvo < qb) alvo = b - qb;
+    t[i] = Math.max(orig[i] - antes, Math.min(orig[i] + tarde[i], alvo));
+    if (t[i] < a + .1) t[i] = a + .1;
+  }
+  l.forEach((x, i) => { x.t = t[i]; x.dur = Math.max(.25, Math.min(sil[i] * passo[i], fim(i) - t[i])); });
 }
 
 /* ---------- Tela da letra ---------- */
@@ -148,7 +173,7 @@ function usar(txt, salva) {
   $('l-rolo').replaceChildren(...linhas.map((x, i) => { x.e = el('button', { type: 'button', onclick: e => { e.stopPropagation(); tocarLinha(i); } }, ...x.s.split(/\s+/).flatMap(w => [el('span', { textContent: w }), ' '])); x.w = [...x.e.children]; const tot = x.s.split(/\s+/).map(silabas); const soma = tot.reduce((a, b) => a + b, 0); let ac = 0; x.f = tot.map(n => { const a = ac / soma; ac += n; return [a, ac / soma]; }); return x.e; }));
   mostrarModo(); focar(0, true); botoes();
 }
-const aplicar = ts => L.linhas.forEach((x, i) => { x.t = ts[i]; x.ate = null; });
+const aplicar = ts => { L.linhas.forEach((x, i) => { x.t = ts[i]; x.ate = null; }); ritmo(L.linhas); };
 function mostrarModo() {
   $('l-rolo').classList.toggle('toque', L.toque);
   $('l-modo').hidden = !L.comTempo && !L.aprendido; $('l-modo').textContent = L.toque ? 'Seguir sozinho' : 'Passar com toque';
@@ -171,6 +196,7 @@ function comecar(i = 0) { L.n = agora(); L.tocando = true; L.decorrido ||= .001;
 function tocarLinha(i) {
   if (!L.tocando && !L.decorrido) return comecar(i);
   if (L.toque) return passar(1);
+  L.corrigiu = true;
   if (!L.tocando) { L.n = agora(); L.tocando = true; botoes(); quadro(); }
   acertar(i);
 }
