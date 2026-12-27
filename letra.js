@@ -13,7 +13,8 @@ const NOMES = { M: 'Memória do aparelho', INF1: 'Infantil', INT1: 'Internaciona
 const nomeCart = k => NOMES[k] || (/^\d+$/.test(k) ? 'Cartucho ' + k : k.replace(/^USA/, 'Internacional USA ').replace(/^A4/, 'Internacional A4').replace(/^ARG/, 'Espanhol ').replace(/^JAP/, 'Japonesas ').trim());
 const tenho = m => m.k.some(k => meus.has(k));
 const inicial = s => { const c = norm(s)[0] || '#'; return /[a-z]/.test(c) ? c.toUpperCase() : '#'; };
-fetch('musicas.json').then(r => { if (!r.ok) throw 0; return r.json(); }).then(d => {
+const baixar = (n = 0) => fetch('musicas.json', { signal: AbortSignal.timeout(45000) }).then(r => { if (!r.ok) throw 0; return r.json(); }).catch(e => { if (n === 3) throw e; return new Promise(ok => setTimeout(ok, 800 * (n + 1))).then(() => baixar(n + 1)); });
+baixar().then(d => {
   lista = d.musicas.map(([c, t, a, i, l, k]) => ({ c: String(c), t, a, i, l, k: k.split(','), nt: norm(t), na: norm(a), ni: norm(i) })).sort((x, y) => comp(x.t, y.t) || comp(x.a, y.a));
   porCod = new Map(lista.map(m => [m.c, m])); padrao = d.meus; if (!meus.size) meus = new Set(padrao);
   ordemCart = [...new Set(lista.flatMap(m => m.k))].sort((a, b) => (b === 'M') - (a === 'M') || /^\d/.test(b) - /^\d/.test(a) || comp(a, b));
