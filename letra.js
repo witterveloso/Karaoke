@@ -1,62 +1,116 @@
-/* A música toca no videokê; o celular mostra a letra. Código -> letra em tela cheia -> sair -> outro código. */
+/* Catálogo do videokê: escolher a música, ver o código para digitar no aparelho e, se quiser, acompanhar a letra. */
 const $ = s => document.getElementById(s);
 const el = (tag, props = {}, ...f) => { const e = Object.assign(document.createElement(tag), props); e.append(...f); return e; };
 const norm = s => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/&/g, ' e ').replace(/[^a-z0-9]+/g, ' ').trim();
 const guardar = (k, v) => { try { localStorage.setItem('letra-' + k, JSON.stringify(v)); return true; } catch { return false; } };
 const ler = (k, p = null) => { try { return JSON.parse(localStorage.getItem('letra-' + k)) ?? p; } catch { return p; } };
 
-/* ---------- Códigos ---------- */
-let codigos = new Map(), lista = [], carregou = false;
-const novos = ler('novos', {}); // códigos que a pessoa ensinou neste aparelho
-const juntar = ([c, t, a, i]) => ({ c: String(c), t, a, i: i || '', chave: norm(`${t} ${a}`) });
-const carga = fetch('codigos.json').then(r => r.ok ? r.json() : []).catch(() => []).then(d => {
-  lista = d.map(juntar); codigos = new Map(lista.map(m => [m.c, m])); carregou = true;
-  for (const [c, [t, a]] of Object.entries(novos)) codigos.set(c, juntar([c, t, a]));
-  mostrarCodigo(); if (!$('por-nome').hidden) procurar();
-});
-function mostrarCodigo() {
-  const c = $('codigo').value, m = codigos.get(c);
-  $('abrir').disabled = !m; $('achada').replaceChildren();
-  if (m) $('achada').append(el('b', { textContent: m.t }), m.a);
-  else if (c.length > 2 && !carregou) $('achada').append('Carregando a lista de músicas...');
-  else if (c.length > 3 && carregou && ![...codigos.keys()].some(k => k.startsWith(c)))
-    $('achada').append(lista.length ? `O código ${c} não está na lista. ` : `Ainda não conheço o código ${c}. `, el('button', { className: 'texto', style: 'padding:0', textContent: 'Buscar pelo nome', onclick: () => porNome(c) }));
-}
-function teclar(d) { const x = $('codigo'); if (x.value.length < 6) x.value += d; mostrarCodigo(); }
-$('teclado').onclick = e => { const b = e.target.closest('button'); if (b && !b.id) teclar(b.textContent); };
-$('apagar').onclick = () => { $('codigo').value = $('codigo').value.slice(0, -1); mostrarCodigo(); };
-$('codigo').oninput = () => { $('codigo').value = $('codigo').value.replace(/\D/g, ''); mostrarCodigo(); };
-$('codigo').onkeydown = e => { if (e.key === 'Enter') $('abrir').click(); };
-$('abrir').onclick = () => { const m = codigos.get($('codigo').value); if (m) abrir(m); };
+/* ---------- Lista ---------- */
+let lista = [], porCod = new Map(), padrao = [], ordemCart = [], carregou = false;
+let meus = new Set(ler('cartuchos', [])), fav = ler('fav', []), fila = ler('fila', []);
+const comp = new Intl.Collator('pt-BR', { numeric: true, sensitivity: 'base' }).compare;
+const NOMES = { M: 'Memória do aparelho', INF1: 'Infantil', INT1: 'Internacional', ITA1: 'Italianas', EVG141: 'Evangélicas 1 a 4', EVG2: 'Evangélicas 2', EVG3: 'Evangélicas 3' };
+const nomeCart = k => NOMES[k] || (/^\d+$/.test(k) ? 'Cartucho ' + k : k.replace(/^USA/, 'Internacional USA ').replace(/^A4/, 'Internacional A4').replace(/^ARG/, 'Espanhol ').replace(/^JAP/, 'Japonesas ').trim());
+const tenho = m => m.k.some(k => meus.has(k));
+const inicial = s => { const c = norm(s)[0] || '#'; return /[a-z]/.test(c) ? c.toUpperCase() : '#'; };
+fetch('musicas.json').then(r => { if (!r.ok) throw 0; return r.json(); }).then(d => {
+  lista = d.musicas.map(([c, t, a, i, l, k]) => ({ c: String(c), t, a, i, l, k: k.split(','), nt: norm(t), na: norm(a), ni: norm(i) })).sort((x, y) => comp(x.t, y.t) || comp(x.a, y.a));
+  porCod = new Map(lista.map(m => [m.c, m])); padrao = d.meus; if (!meus.size) meus = new Set(padrao);
+  ordemCart = [...new Set(lista.flatMap(m => m.k))].sort((a, b) => (b === 'M') - (a === 'M') || /^\d/.test(b) - /^\d/.test(a) || comp(a, b));
+  carregou = true; desenhar();
+}).catch(() => { $('aviso').textContent = 'A lista não carregou. Confira a internet e abra a página de novo.'; });
 
-/* ---------- Pelo nome ---------- */
-let ensinar = ''; // código digitado que não está na lista: fica ligado à música escolhida
-function porNome(c = '') { ensinar = c; $('por-codigo').hidden = true; $('por-nome').hidden = false; $('nome').value = ''; procurar(); $('nome').focus(); }
-$('ir-nome').onclick = () => porNome();
-$('ir-codigo').onclick = () => { ensinar = ''; $('por-nome').hidden = true; $('por-codigo').hidden = false; };
-let espera, vezNome = 0;
-$('nome').oninput = () => { clearTimeout(espera); espera = setTimeout(procurar, 150); };
-$('form-nome').onsubmit = e => { e.preventDefault(); clearTimeout(espera); procurar(true); $('nome').blur(); };
-const item = (m, f) => el('li', {}, el('button', { type: 'button', onclick: f }, el('b', { textContent: m.t }), el('i', { textContent: m.c && !m.c.startsWith('n:') ? m.c : '' }), el('span', { textContent: m.a })));
-async function procurar(internet = false) {
-  const q = norm($('nome').value), eu = ++vezNome, ps = q.split(' ').filter(Boolean);
-  const escolher = m => () => { if (ensinar) { novos[ensinar] = [m.t, m.a]; guardar('novos', novos); m = juntar([ensinar, m.t, m.a, m.i]); codigos.set(ensinar, m); ensinar = ''; } abrir(m); };
-  if (!ps.length) {
-    const ult = ler('ultimas', []);
-    $('nome-aviso').textContent = ensinar ? `Qual é a música do código ${ensinar}? Ela fica guardada neste celular.` : ult.length ? 'Últimas que você abriu' : '';
-    return $('nome-lista').replaceChildren(...(ensinar ? [] : ult.map(x => { const m = juntar(x); return item(m, escolher(m)); })));
-  }
-  const l = lista.filter(m => ps.every(p => (' ' + m.chave).includes(' ' + p))).map(m => ({ m, p: norm(m.t) === q ? 0 : norm(m.t).startsWith(q) ? 1 : 2 })).sort((a, b) => a.p - b.p).map(x => x.m);
-  $('nome-aviso').textContent = l.length ? '' : !carregou ? 'Carregando a lista de músicas...' : internet ? 'Procurando na internet...' : 'Não está na lista de códigos. Aperte Buscar para procurar na internet.';
-  $('nome-lista').replaceChildren(...l.slice(0, 60).map(m => item(m, escolher(m))));
-  if (l.length || !internet) return;
-  try {
-    const r = await lrclib({ q: $('nome').value }); if (eu !== vezNome) return;
-    const vistos = new Set(), u = r.filter(x => x.plainLyrics || x.syncedLyrics).map(x => juntar([`n:${norm(x.trackName + ' ' + x.artistName)}`, x.trackName, x.artistName])).filter(m => !vistos.has(m.chave) && vistos.add(m.chave));
-    $('nome-aviso').textContent = u.length ? 'Achei na internet' : 'Não encontrei. Confira o nome.';
-    $('nome-lista').replaceChildren(...u.slice(0, 20).map(m => item(m, escolher(m))));
-  } catch { if (eu === vezNome) $('nome-aviso').textContent = 'A busca não respondeu. Confira a internet e tente de novo.'; }
+/* ---------- Catálogo ---------- */
+let aba = 'musicas', letraIni = '', cantor = null, mostrar = [], feitos = 0, fora = false;
+const linha = (m, extra, semCantor) => el('li', {}, el('button', { type: 'button', className: 'musica', onclick: () => abrirMusica(m) }, el('b', { textContent: m.t }), el('i', { textContent: m.c }), el('span', { hidden: !!semCantor, textContent: m.a + (tenho(m) ? '' : `, ${nomeCart(m.k[0]).toLowerCase()}`) })), ...(extra ? [extra] : []));
+/** Nota da busca: título primeiro, depois cantor, depois o começo da letra. */
+function nota(m, q, ps) {
+  if (/^\d+$/.test(q)) return m.c === q ? 0 : m.c.startsWith(q) ? 1 : m.nt.split(' ').includes(q) ? 2 : 9;
+  if (m.nt === q) return 0; if (m.nt.startsWith(q)) return 1; if (m.na === q) return 2;
+  const t = ' ' + m.nt, a = ' ' + m.na;
+  if (ps.every(p => t.includes(' ' + p))) return 3; if (ps.every(p => a.includes(' ' + p))) return 4;
+  if (ps.every(p => t.includes(' ' + p) || a.includes(' ' + p))) return 5;
+  return ps.join('').length > 3 && (' ' + m.ni).includes(' ' + q) ? 6 : 9;
 }
+function desenhar() {
+  if (!carregou) return;
+  const q = norm($('busca').value), ps = q.split(' ').filter(Boolean), minhas = lista.filter(tenho), aviso = $('aviso'); aviso.replaceChildren();
+  $('ir-cartuchos').textContent = `${minhas.length.toLocaleString('pt-BR')} músicas nos cartuchos marcados`;
+  for (const b of $('abas').children) b.setAttribute('aria-pressed', b.dataset.aba === aba);
+  $('do-cantor').hidden = !cantor; $('nome-cantor').textContent = cantor?.nome || '';
+  $('form-busca').hidden = !!cantor || ['fila', 'fav', 'ideias'].includes(aba); $('ir-cartuchos').hidden = $('form-busca').hidden; $('letras').hidden = !!cantor || aba === 'fila' || aba === 'fav' || !!q; $('sorteio').hidden = aba !== 'ideias' || !!cantor;
+  for (const b of $('letras').children) b.setAttribute('aria-pressed', b.textContent === letraIni);
+  if (cantor) mostrar = minhas.filter(m => m.na === cantor.chave).map(m => () => linha(m));
+  else if (aba === 'cantores') {
+    const g = new Map(); for (const m of minhas) { const x = g.get(m.na) || g.set(m.na, { nome: m.a, chave: m.na, n: 0 }).get(m.na); x.n++; }
+    const l = [...g.values()].filter(x => q ? ps.every(p => (' ' + x.chave).includes(' ' + p)) : !letraIni || inicial(x.nome) === letraIni).sort((a, b) => comp(a.nome, b.nome));
+    mostrar = l.map(x => () => el('li', {}, el('button', { type: 'button', className: 'musica', onclick: () => ir('cantor', () => { cantor = x; }) }, el('b', { textContent: x.nome }), el('span', { textContent: x.n === 1 ? '1 música' : `${x.n} músicas` }))));
+    if (!l.length) aviso.textContent = q ? 'Nenhum cantor com esse nome.' : `Nenhum cantor com ${letraIni}.`;
+  } else if (aba === 'ideias') { // cantores de A a Z, com as músicas de cada um logo abaixo
+    const l = minhas.filter(m => !letraIni || inicial(m.a) === letraIni).sort((x, y) => comp(x.na, y.na) || comp(x.t, y.t));
+    mostrar = l.flatMap((m, i) => [...(i && l[i - 1].na === m.na ? [] : [() => el('li', { className: 'grupo' }, el('h3', { textContent: m.a }))]), () => linha(m, null, true)]);
+    if (!l.length) aviso.textContent = letraIni ? `Nenhum cantor com ${letraIni}.` : 'Nenhum cartucho marcado.';
+  } else if (aba === 'fila' || aba === 'fav') {
+    const l = (aba === 'fila' ? fila : fav).map(c => porCod.get(c)).filter(Boolean); if (aba === 'fav') l.sort((a, b) => comp(a.t, b.t));
+    mostrar = l.map(m => () => linha(m, aba === 'fila' ? el('button', { type: 'button', className: 'cantei', textContent: 'Já cantei', ariaLabel: `Já cantei ${m.t}`, onclick: () => { alternar('fila', m.c); desenhar(); } }) : null));
+    aviso.textContent = l.length ? aba === 'fila' ? 'As próximas que você vai cantar' : 'Suas favoritas' : aba === 'fila' ? 'Abra uma música e toque em “Vou cantar” para guardar aqui.' : 'Abra uma música e toque em “Favoritar” para guardar aqui.';
+  } else {
+    const achar = l => l.map(m => [nota(m, q, ps), m]).filter(x => x[0] < 9).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+    let l = !q ? minhas.filter(m => !letraIni || inicial(m.t) === letraIni) : achar(fora ? lista : minhas);
+    if (q && !fora) { const o = achar(lista.filter(m => !tenho(m))).length; if (o) aviso.append(l.length ? '' : 'Não está nos seus cartuchos. ', el('button', { type: 'button', className: 'texto', textContent: `Ver ${o === 1 ? 'mais 1' : `mais ${o}`} em outros cartuchos`, onclick: () => { fora = true; desenhar(); } })); else if (!l.length) aviso.textContent = 'Não encontrei. Confira o nome ou tente só uma palavra.'; }
+    else if (!l.length) aviso.textContent = meus.size ? `Nenhuma música com ${letraIni}.` : 'Nenhum cartucho marcado.';
+    mostrar = l.map(m => () => linha(m));
+  }
+  feitos = 0; $('lista').replaceChildren(); mais();
+}
+let ultimas = []; // não repete as que acabaram de sair
+function sortear() {
+  const todas = lista.filter(tenho), novas = todas.filter(m => !ultimas.includes(m.c)), de = novas.length >= 5 ? novas : todas, saiu = [];
+  while (saiu.length < Math.min(5, de.length)) { const m = de[Math.floor(Math.random() * de.length)]; if (!saiu.includes(m) && (de.length < 60 || !saiu.some(x => x.na === m.na))) saiu.push(m); }
+  ultimas = [...saiu.map(m => m.c), ...ultimas].slice(0, 100);
+  $('sorteadas').replaceChildren(...saiu.map(m => linha(m))); $('sortear').textContent = saiu.length ? 'Sortear outras' : 'Nenhum cartucho marcado';
+}
+$('sortear').onclick = sortear;
+function mais() { $('lista').append(...mostrar.slice(feitos, feitos + 60).map(f => f())); feitos += 60; }
+new IntersectionObserver(e => { if (e[0].isIntersecting && feitos < mostrar.length) mais(); }, { rootMargin: '1200px' }).observe($('fim'));
+$('letras').append(...['#', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map(c => el('button', { type: 'button', textContent: c, onclick: () => { letraIni = letraIni === c ? '' : c; desenhar(); scrollTo(0, 0); if (aba === 'ideias') scrollTo(0, $('geral').getBoundingClientRect().top - $('catalogo').querySelector('header').offsetHeight - 8); } })));
+let espera; const buscar = () => { clearTimeout(espera); fora = false; desenhar(); scrollTo(0, 0); };
+$('busca').oninput = () => { clearTimeout(espera); espera = setTimeout(buscar, 120); };
+$('form-busca').onsubmit = e => { e.preventDefault(); buscar(); $('busca').blur(); };
+$('abas').onclick = e => { const n = e.target.dataset.aba; if (!n) return; if (location.hash === '#cantor') history.replaceState(null, '', location.pathname); cantor = null; aba = n; letraIni = ''; $('busca').value = ''; fora = false; desenhar(); scrollTo(0, 0); };
+
+/* ---------- Telas (o botão voltar do celular fecha uma de cada vez) ---------- */
+let rolagem = 0, atual = null;
+function ir(h, f) { if (!location.hash) rolagem = scrollY; history.pushState(null, '', '#' + h); f?.(); rota(); if (h === 'cantor') { desenhar(); scrollTo(0, 0); } }
+function rota() {
+  const h = location.hash.slice(1); if (h !== 'letra' && L) sair();
+  $('musica').hidden = h !== 'musica'; $('cartuchos').hidden = h !== 'cartuchos';
+}
+addEventListener('popstate', () => {
+  const h = location.hash.slice(1); rota(); if (h === 'musica') verMusica();
+  if (!h) { if (cantor || aba === 'fila' || aba === 'fav') { const c = cantor; cantor = null; desenhar(); if (!c) return; } while (feitos < mostrar.length && document.documentElement.scrollHeight < rolagem + innerHeight) mais(); scrollTo(0, rolagem); }
+});
+for (const id of ['m-voltar', 'c-voltar', 'sai-cantor']) $(id).onclick = () => history.back();
+
+const listas = { fav, fila };
+function alternar(n, c) { const l = listas[n], i = l.indexOf(c); if (i < 0) l.push(c); else l.splice(i, 1); guardar(n, l); }
+function abrirMusica(m) { atual = m; verMusica(); ir('musica'); $('m-voltar').focus({ preventScroll: true }); }
+function verMusica() {
+  const m = atual; if (!m) return;
+  $('m-codigo').textContent = m.c; $('m-titulo').textContent = m.t; $('m-artista').textContent = m.a; $('m-comeco').textContent = `Começa com: “${m.i}”`;
+  $('m-cart').textContent = tenho(m) ? nomeCart(m.k.find(k => meus.has(k))) : `Atenção: esta é do ${nomeCart(m.k[0])}, que não está marcado nos seus cartuchos.`; $('m-cart').className = tenho(m) ? '' : 'alerta';
+  const f = fila.includes(m.c), v = fav.includes(m.c); $('m-fila').textContent = f ? 'Tirar da lista' : 'Vou cantar'; $('m-fav').textContent = v ? 'Tirar das favoritas' : 'Favoritar';
+}
+$('m-fila').onclick = () => { alternar('fila', atual.c); verMusica(); }; $('m-fav').onclick = () => { alternar('fav', atual.c); verMusica(); };
+$('m-letra').onclick = () => abrir(atual);
+
+$('ir-cartuchos').onclick = () => { verCartuchos(); ir('cartuchos'); };
+function verCartuchos() {
+  const n = {}; for (const m of lista) for (const k of m.k) n[k] = (n[k] || 0) + 1;
+  $('c-lista').replaceChildren(...ordemCart.map(k => el('label', {}, el('input', { type: 'checkbox', checked: meus.has(k), onchange: e => { e.target.checked ? meus.add(k) : meus.delete(k); mudou(); } }), el('b', { textContent: nomeCart(k) }), el('span', { textContent: `${n[k]} músicas` }))));
+}
+function mudou() { guardar('cartuchos', [...meus]); letraIni = ''; rolagem = 0; $('sorteadas').replaceChildren(); $('sortear').textContent = 'Sortear músicas'; desenhar(); }
+$('c-todos').onclick = () => { meus = new Set(ordemCart); mudou(); verCartuchos(); }; $('c-padrao').onclick = () => { meus = new Set(padrao); mudou(); verCartuchos(); };
 
 /* ---------- Encontrar a letra certa ---------- */
 async function lrclib(p) {
@@ -141,7 +195,7 @@ function abrir(m) {
   const raiz = document.documentElement; if (!document.fullscreenElement) raiz.requestFullscreen?.({ navigationUI: 'hide' })?.catch(() => {});
   if (location.hash !== '#letra') history.pushState(null, '', '#letra');
   $('letra').hidden = false; $('l-titulo').textContent = m.t; $('l-artista').textContent = m.a; $('l-rolo').replaceChildren(); $('l-sem').hidden = true;
-  quieta(); guardar('ultimas', [[m.c, m.t, m.a, m.i], ...ler('ultimas', []).filter(x => String(x[0]) !== m.c)].slice(0, 30));
+  quieta();
   const salva = ler('m-' + m.c);
   if (salva) return usar(salva.txt, salva);
   carregarLetra(eu, false);
@@ -239,11 +293,10 @@ function aprender() {
 }
 function sair() {
   if (!L) return; aprender(); parar(); L = null; trava?.release().catch(() => {}); trava = null;
-  $('letra').hidden = true; $('codigo').value = ''; mostrarCodigo(); $('por-nome').hidden = true; $('por-codigo').hidden = false;
+  $('letra').hidden = true;
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
 }
 $('l-sair').onclick = () => { sair(); if (location.hash === '#letra') history.back(); };
-addEventListener('popstate', () => { if (location.hash !== '#letra') sair(); });
 $('l-comecar').onclick = () => comecar(L.i);
 $('l-pausa').onclick = () => { andar(); L.tocando = !L.tocando; botoes(); if (L.tocando && !L.quadro) quadro(); };
 $('l-pula').onclick = () => passar(1); $('l-volta').onclick = () => passar(-1);
@@ -254,7 +307,6 @@ $('l-menor').onclick = () => tamanho(-.1); $('l-maior').onclick = () => tamanho(
 addEventListener('keydown', e => {
   if (e.target.matches('input,textarea') || e.ctrlKey || e.metaKey) return;
   if (L?.linhas) { if (e.key === 'ArrowDown' || e.key === 'ArrowRight') passar(1); else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') passar(-1); else return; e.preventDefault(); }
-  else if (!L && !$('por-codigo').hidden) { if (/^\d$/.test(e.key)) teclar(e.key); else if (e.key === 'Backspace') $('apagar').click(); }
 });
-if (location.hash === '#letra') history.replaceState(null, '', location.pathname);
+if (location.hash) history.replaceState(null, '', location.pathname);
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

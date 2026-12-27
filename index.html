@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Letra do Videokê</title>
-<meta name="description" content="Digite o código da música do videokê e acompanhe a letra em tela cheia no celular.">
+<title>Catálogo do Videokê</title>
+<meta name="description" content="Escolha a música, veja o código para digitar no videokê e acompanhe a letra no celular.">
 <meta name="theme-color" content="#ffc414">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -14,27 +14,44 @@
 <link rel="icon" href="icone.svg"><link rel="apple-touch-icon" href="icone.png">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="letra.css">
+<link rel="stylesheet" href="letra.css?v=3">
 </head>
 <body>
-<main id="busca">
-  <section id="por-codigo">
-    <label for="codigo">Código da música</label>
-    <input id="codigo" inputmode="none" autocomplete="off" maxlength="6" placeholder="0000">
-    <div id="achada" aria-live="polite"></div>
-    <div id="teclado">
-      <button>1</button><button>2</button><button>3</button><button>4</button><button>5</button><button>6</button><button>7</button><button>8</button><button>9</button>
-      <button id="apagar">Apagar</button><button>0</button><button id="abrir">Abrir</button>
-    </div>
-    <button id="ir-nome" class="texto">Buscar pelo nome</button>
+<main id="catalogo">
+  <header>
+    <form id="form-busca" role="search"><label for="busca" class="so-leitor">Buscar música, cantor, letra ou código</label>
+      <input id="busca" type="search" autocomplete="off" enterkeyhint="search" placeholder="Música, cantor ou código"></form>
+    <button id="ir-cartuchos"></button>
+    <div id="letras" role="group" aria-label="Primeira letra"></div>
+    <div id="do-cantor" hidden><button id="sai-cantor">Voltar</button><h1 id="nome-cantor"></h1></div>
+  </header>
+  <section id="sorteio" hidden aria-label="Sorteio de músicas">
+    <h2>Não sabe o que cantar?</h2>
+    <button id="sortear" class="cheio">Sortear músicas</button>
+    <ul id="sorteadas" aria-live="polite"></ul>
+    <h2 id="geral">Catálogo geral por cantor</h2>
   </section>
-  <section id="por-nome" hidden>
-    <form id="form-nome"><label for="nome">Música ou artista</label><input id="nome" type="search" autocomplete="off" enterkeyhint="search"></form>
-    <p id="nome-aviso" aria-live="polite"></p>
-    <ul id="nome-lista"></ul>
-    <button id="ir-codigo" class="texto">Digitar o código</button>
-  </section>
+  <p id="aviso" aria-live="polite">Carregando a lista de músicas...</p>
+  <ul id="lista"></ul>
+  <div id="fim"></div>
 </main>
+<nav id="abas" aria-label="Catálogo">
+  <button data-aba="musicas" aria-pressed="true">Músicas</button><button data-aba="cantores" aria-pressed="false">Cantores</button><button data-aba="ideias" aria-pressed="false">Na dúvida</button><button data-aba="fila" aria-pressed="false">Vou cantar</button><button data-aba="fav" aria-pressed="false">Favoritas</button>
+</nav>
+
+<section id="musica" class="tela" hidden aria-label="Código da música">
+  <button id="m-voltar" class="voltar">Voltar</button>
+  <div id="m-meio"><p>Digite no videokê</p><strong id="m-codigo"></strong><h2 id="m-titulo"></h2><p id="m-artista"></p><p id="m-comeco"></p><p id="m-cart"></p></div>
+  <div id="m-pe"><button id="m-letra" class="cheio">Acompanhar a letra</button><div><button id="m-fila"></button><button id="m-fav"></button></div></div>
+</section>
+
+<section id="cartuchos" class="tela" hidden aria-label="Meus cartuchos">
+  <button id="c-voltar" class="voltar">Voltar</button>
+  <h2>Meus cartuchos</h2>
+  <p>O catálogo mostra só as músicas dos cartuchos marcados.</p>
+  <div id="c-lista"></div>
+  <div id="c-pe"><button id="c-todos">Marcar todos</button><button id="c-padrao">Voltar ao original</button></div>
+</section>
 
 <section id="letra" hidden aria-label="Letra da música">
   <header><div><b id="l-titulo"></b><span id="l-artista"></span></div><button id="l-sair">Sair</button></header>
@@ -55,6 +72,6 @@
     <div id="l-extras"><button id="l-modo"></button><button id="l-menor" aria-label="Diminuir a letra">A−</button><button id="l-maior" aria-label="Aumentar a letra">A+</button><button id="l-outra">Trocar letra</button></div>
   </footer>
 </section>
-<script type="module" src="letra.js"></script>
+<script type="module" src="letra.js?v=3"></script>
 </body>
 </html>

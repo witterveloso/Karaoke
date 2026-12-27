@@ -1,13 +1,14 @@
 # Videokê
 
-A música toca no videokê e o celular mostra a letra: digite o código, abra em tela cheia, cante, saia e busque outra.
+Catálogo do videokê no celular: escolha a música, digite o código no aparelho e, se quiser, acompanhe a letra.
 
-- Busca por código, música ou artista
-- Letra no ritmo ([LRCLIB](https://lrclib.net)): toque quando o canto começar; tocar em uma frase acerta o tempo
-- O ritmo corrigido fica guardado no celular para a próxima vez
-- Sem letra na internet, dá para colar
+- Busca por música, cantor, começo da letra ou código
+- "Na dúvida": sorteio e catálogo geral por cantor, de A a Z
+- Só mostra os cartuchos marcados em "Meus cartuchos"
+- "Vou cantar" e favoritas, guardadas em cada celular
+- Letra em tela cheia, no ritmo ([LRCLIB](https://lrclib.net)); tocar em uma frase acerta o tempo
 
-`codigos.json` traz os códigos do repertório da Videokê Delivery. A versão anterior, com arquivos de música, está em `computador.html`.
+`musicas.json` é a lista dos modelos VMP2500 e VMP3700, montada por `ferramentas/montar_lista.py`; `meus` define os cartuchos já marcados. O cartucho 22 não está na planilha: foi deduzido pela sequência dos códigos (2781 a 2940). A versão antiga, com arquivos de música, está em `computador.html`.
 
 ## Online
 Funciona direto no navegador. As músicas ficam guardadas só no aparelho de quem usa; nada é enviado para um servidor.
