@@ -6,6 +6,7 @@ const guardar = (k, v) => { try { localStorage.setItem('letra-' + k, JSON.string
 const ler = (k, p = null) => { try { return JSON.parse(localStorage.getItem('letra-' + k)) ?? p; } catch { return p; } };
 
 /* ---------- Lista ---------- */
+const convite = new URLSearchParams(location.search).get('desafio'); let revide = false;
 let lista = [], porCod = new Map(), padrao = [], ordemCart = [], carregou = false;
 let meus = new Set(ler('cartuchos', [])), fav = ler('fav', []), fila = ler('fila', []);
 const comp = new Intl.Collator('pt-BR', { numeric: true, sensitivity: 'base' }).compare;
@@ -18,7 +19,7 @@ baixar().then(d => {
   lista = d.musicas.map(([c, t, a, i, l, k]) => ({ c: String(c), t, a, i, l, k: k.split(','), nt: norm(t), na: norm(a), ni: norm(i) })).sort((x, y) => comp(x.t, y.t) || comp(x.a, y.a));
   porCod = new Map(lista.map(m => [m.c, m])); padrao = d.meus; if (!meus.size) meus = new Set(padrao);
   ordemCart = [...new Set(lista.flatMap(m => m.k))].sort((a, b) => (b === 'M') - (a === 'M') || /^\d/.test(b) - /^\d/.test(a) || comp(a, b));
-  carregou = true; desenhar();
+  carregou = true; desenhar(); receberDesafio();
 }).catch(() => { $('aviso').textContent = 'A lista não carregou. Confira a internet e abra a página de novo.'; });
 
 /* ---------- Catálogo ---------- */
@@ -62,6 +63,7 @@ function desenhar() {
     else if (!l.length) aviso.textContent = meus.size ? `Nenhuma música com ${letraIni}.` : 'Nenhum cartucho marcado.';
     mostrar = l.map(m => () => linha(m));
   }
+  if (revide && !cantor) aviso.prepend(el('p', { id: 'revide', textContent: 'Escolha a música do seu desafio e toque em “Desafiar alguém”.' }));
   feitos = 0; $('lista').replaceChildren(); mais(aba === 'cantores' && !cantor ? mostrar.length : 60); // os cantores entram todos de uma vez
 }
 let ultimas = []; // não repete as que acabaram de sair
@@ -88,7 +90,7 @@ function rota() {
   $('musica').hidden = h !== 'musica'; $('cartuchos').hidden = h !== 'cartuchos';
 }
 addEventListener('popstate', () => {
-  const h = location.hash.slice(1); rota(); if (h === 'musica') verMusica();
+  const h = location.hash.slice(1); rota(); if (h === 'musica') { atual = doLink() || atual; verMusica(); }
   if (!h) { if (cantor || aba === 'fila' || aba === 'fav') { const c = cantor; cantor = null; desenhar(); if (!c) return; } while (feitos < mostrar.length && document.documentElement.scrollHeight < rolagem + innerHeight) mais(); scrollTo(0, rolagem); }
 });
 for (const id of ['m-voltar', 'c-voltar', 'sai-cantor']) $(id).onclick = () => history.back();
@@ -100,10 +102,32 @@ function verMusica() {
   const m = atual; if (!m) return;
   $('m-codigo').textContent = m.c; $('m-titulo').textContent = m.t; $('m-artista').textContent = m.a; $('m-comeco').textContent = `Começa com: “${m.i}”`;
   $('m-cart').textContent = tenho(m) ? nomeCart(m.k.find(k => meus.has(k))) : `Atenção: esta é do ${nomeCart(m.k[0])}, que não está marcado nos seus cartuchos.`; $('m-cart').className = tenho(m) ? '' : 'alerta';
+  const d = doLink() === m; $('musica').classList.toggle('desafiado', d); // quem chegou pelo link vê o desafio
+  for (const id of ['m-faixa', 'm-outra']) $(id).hidden = !d; for (const id of ['m-voltar', 'm-guardar']) $(id).hidden = d;
+  $('m-letra').textContent = d ? 'Aceitar e ver a letra' : 'Acompanhar a letra'; $('m-desafiar').textContent = d ? 'Desafiar de volta' : 'Desafiar alguém';
+  if (d) { $('m-cart').className = ''; $('m-cart').textContent = m.k.includes('M') ? 'Está na memória do aparelho.' : `No videokê, precisa do cartucho: ${m.k.map(nomeCart).join(' ou ').replace(/Cartucho /g, '')}.`; }
   const f = fila.includes(m.c), v = fav.includes(m.c); $('m-fila').textContent = f ? 'Tirar da lista' : 'Vou cantar'; $('m-fav').textContent = v ? 'Tirar das favoritas' : 'Favoritar';
 }
 $('m-fila').onclick = () => { alternar('fila', atual.c); verMusica(); }; $('m-fav').onclick = () => { alternar('fav', atual.c); verMusica(); };
 $('m-letra').onclick = () => abrir(atual);
+
+/* ---------- Desafiar: o link abre direto na música ---------- */
+function doLink() { return porCod.get(new URLSearchParams(location.search).get('desafio')); }
+function receberDesafio() {
+  if (!convite) return; const m = porCod.get(convite);
+  if (!m) { $('aviso').prepend(el('p', { textContent: 'Não encontrei a música desse desafio. Escolha outra na lista.' })); return; }
+  atual = m; history.pushState(null, '', `?desafio=${m.c}#musica`); rota(); verMusica();
+}
+async function desafiar(m) {
+  const texto = `Desafio você a cantar “${m.t}”, de ${m.a}. Aceita?\n${location.origin}${location.pathname}?desafio=${m.c}`;
+  if (navigator.share && matchMedia('(pointer:coarse)').matches) {
+    try { await navigator.share({ text: texto }); acabouRevide(); return; } catch (x) { if (x.name === 'AbortError') return; }
+  }
+  acabouRevide(); const u = 'https://wa.me/?text=' + encodeURIComponent(texto); if (!window.open(u, '_blank')) location.href = u;
+}
+function acabouRevide() { revide = false; $('revide')?.remove(); }
+$('m-desafiar').onclick = () => { if (doLink() === atual) { revide = true; desenhar(); rolagem = 0; history.back(); } else desafiar(atual); };
+$('m-outra').onclick = () => history.back();
 
 $('ir-cartuchos').onclick = () => { verCartuchos(); ir('cartuchos'); };
 function verCartuchos() {
@@ -309,5 +333,5 @@ addEventListener('keydown', e => {
   if (e.target.matches('input,textarea') || e.ctrlKey || e.metaKey) return;
   if (L?.linhas) { if (e.key === 'ArrowDown' || e.key === 'ArrowRight') passar(1); else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') passar(-1); else return; e.preventDefault(); }
 });
-if (location.hash) history.replaceState(null, '', location.pathname);
+if (location.hash || convite) history.replaceState(null, '', location.pathname);
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

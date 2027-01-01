@@ -51,7 +51,13 @@ button,input,textarea{font:inherit;color:inherit}button{cursor:pointer;touch-act
 #letra:not(.pronta) #l-extras,#letra.sem #l-pe,#letra.sem #l-rolo,#letra.carregando #l-pe{display:none}
 #l-sem{flex:1;overflow:auto;padding:4px 16px 24px}#l-sem label{display:block;margin:20px 0 6px}#l-sem textarea{width:100%;border:0;border-radius:14px;padding:14px;color:var(--grafite);background:#fff;font-size:18px;margin-bottom:12px}
 #sem-opcoes{list-style:none;margin:0;padding:0}#sem-opcoes button{border-color:#ffffff30;grid-template-columns:1fr}#sem-opcoes span{color:var(--apoio);font-size:16px}
+#m-desafiar{background:var(--magenta)}#m-outra{border:3px solid var(--ciano);background:none;border-radius:18px;min-height:56px;padding:8px;font-weight:800;font-size:17px}#musica [hidden]{display:none}
+.desafiado #m-meio{display:flex;flex-direction:column}.desafiado #m-faixa,.desafiado #m-titulo,.desafiado #m-artista{order:-1}.desafiado #m-meio #m-digite{margin-top:18px}
+#m-meio #m-faixa{background:var(--magenta);color:var(--grafite);border-radius:14px;padding:12px 16px;font-weight:800;font-size:20px;line-height:1.2}#revide{margin:0 0 10px;background:var(--magenta);color:var(--grafite);border-radius:14px;padding:12px 14px;font-weight:700}
 @media(orientation:landscape) and (max-height:520px){
   #catalogo header{position:static}#musica{display:grid;grid-template:auto 1fr/1.3fr 1fr;column-gap:24px;padding-inline:24px}#musica[hidden]{display:none}#m-voltar{justify-self:start}#m-codigo{font-size:36vh}#m-meio{padding:0;margin:0}#m-pe{align-self:center;grid-area:1/2/3/3}#m-titulo{margin-top:6px;font-size:25px}#m-meio #m-comeco{margin:6px 0 2px}
   #l-rolo::before{height:2vh}#letra header{padding-block:6px 2px}#l-pe{grid-template-columns:1fr auto}#l-comecar{padding:10px}
 }
+
+@media(max-height:700px) and (orientation:portrait){#musica .cheio{padding:13px;font-size:19px}#m-pe{gap:8px}#m-pe div button,#m-outra{min-height:48px}#m-codigo{font-size:clamp(90px,34vw,200px)}#m-meio{padding:8px 0}#m-meio #m-faixa{padding:9px 14px;font-size:18px}}
+@media(orientation:landscape) and (max-height:520px){.desafiado #m-codigo{font-size:28vh}.desafiado #m-meio #m-digite{margin-top:8px}#m-meio #m-faixa{padding:7px 14px;font-size:17px}}
