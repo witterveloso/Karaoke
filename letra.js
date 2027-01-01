@@ -62,7 +62,7 @@ function desenhar() {
     else if (!l.length) aviso.textContent = meus.size ? `Nenhuma música com ${letraIni}.` : 'Nenhum cartucho marcado.';
     mostrar = l.map(m => () => linha(m));
   }
-  feitos = 0; $('lista').replaceChildren(); mais();
+  feitos = 0; $('lista').replaceChildren(); mais(aba === 'cantores' && !cantor ? mostrar.length : 60); // os cantores entram todos de uma vez
 }
 let ultimas = []; // não repete as que acabaram de sair
 function sortear() {
@@ -72,7 +72,7 @@ function sortear() {
   $('sorteadas').replaceChildren(...saiu.map(m => linha(m))); $('sortear').textContent = saiu.length ? 'Sortear outras' : 'Nenhum cartucho marcado';
 }
 $('sortear').onclick = sortear;
-function mais() { $('lista').append(...mostrar.slice(feitos, feitos + 60).map(f => f())); feitos += 60; }
+function mais(n = 60) { $('lista').append(...mostrar.slice(feitos, feitos + n).map(f => f())); feitos += n; }
 new IntersectionObserver(e => { if (e[0].isIntersecting && feitos < mostrar.length) mais(); }, { rootMargin: '1200px' }).observe($('fim'));
 $('letras').append(...['#', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map(c => el('button', { type: 'button', textContent: c, onclick: () => { letraIni = letraIni === c ? '' : c; desenhar(); scrollTo(0, 0); if (aba === 'ideias') scrollTo(0, $('geral').getBoundingClientRect().top - $('catalogo').querySelector('header').offsetHeight - 8); } })));
 let espera; const buscar = () => { clearTimeout(espera); fora = false; desenhar(); scrollTo(0, 0); };
